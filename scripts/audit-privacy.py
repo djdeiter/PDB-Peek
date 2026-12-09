@@ -13,7 +13,8 @@ for name, expected in allowed.items():
     assert plistlib.loads((root/'Resources'/name).read_bytes()) == expected, name
 pattern = re.compile(r'\b(URLSession|URLRequest|NWConnection|NWListener|WKWebView|WebView|Process|socket|connect|CFHTTPMessage|NSAppleScript)\b|https?://')
 for path in (root/'Sources').rglob('*.swift'):
-    assert not pattern.search(path.read_text()), f'Unexpected network/process reference: {path}'
+    # A scene-description attribute name (outputs:surface.connect) is text in an exported file, not a network call.
+    assert not pattern.search(path.read_text().replace('outputs:surface.connect', '')), f'Unexpected network/process reference: {path}'
 if len(sys.argv) > 1:
     app = Path(sys.argv[1])
     for binary, key in [(app, 'App.entitlements'),(app/'Contents/PlugIns/PDBPeekQuickLook.appex','QuickLook.entitlements')]:

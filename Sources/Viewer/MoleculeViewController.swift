@@ -332,11 +332,17 @@ final class MoleculeViewController: NSViewController, NSMenuItemValidation {
     }
     @objc func clearSelection() { selected = []; updateSelection() }
     @objc func focusAtom() {
-        guard let i = selected.last, let molecule, let built, let camera = sceneView.pointOfView else { return }
+        guard let i = selected.last, let molecule else { return }
+        focusCamera(on: molecule.atoms[i].position, distance: 12)
+    }
+    /// Points the camera at a position in the structure's own coordinates from the given distance (Å),
+    /// keeping the current viewing direction.
+    func focusCamera(on point: SIMD3<Float>, distance: Float) {
+        guard let built, let camera = sceneView.pointOfView else { return }
         stopRock()
-        let world = built.moleculeRoot.simdConvertPosition(molecule.atoms[i].position-built.center, to: nil)
+        let world = built.moleculeRoot.simdConvertPosition(point-built.center, to: nil)
         let direction = simd_normalize(camera.presentation.simdWorldFront)
-        camera.simdWorldPosition = world-direction*12
+        camera.simdWorldPosition = world-direction*distance
         sceneView.defaultCameraController.target = SCNVector3(world)
         sceneView.defaultCameraController.pointOfView = camera
     }

@@ -184,6 +184,6 @@ enum MoleculeSceneBuilder {
         }
         guard !cancellation.isCancelled else { return nil }
         return BuiltMoleculeScene(scene: scene, moleculeRoot: root, center: center, halfExtent: (high-low)/2, visible: visible,
-                                  summary: "\(visible.count.formatted()) / \(atoms.count.formatted()) atoms" + (visible.isEmpty && options.addOnDrawsContent ? "" : " · \(representation.title)") + reason + (options.addOnSummary.map { " · " + $0 } ?? ""), legend: legend)
+                                  summary: (visible.isEmpty && options.addOnDrawsContent ? "\(atoms.count.formatted()) atoms" : "\(visible.count.formatted()) / \(atoms.count.formatted()) atoms · \(representation.title)") + reason + (options.addOnSummary.map { " · " + $0 } ?? ""), legend: legend)
     }
 }
