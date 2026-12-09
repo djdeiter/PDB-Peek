@@ -14,8 +14,8 @@ final class MoleculeViewController: NSViewController, NSMenuItemValidation {
     private let representation = NSPopUpButton()
     private let coloring = NSPopUpButton()
     private let chains = NSPopUpButton()
-    private let water = NSButton(checkboxWithTitle: "Water", target: nil, action: nil)
-    private let hydrogen = NSButton(checkboxWithTitle: "Hydrogens", target: nil, action: nil)
+    private let water = NSButton(title: "Water", target: nil, action: nil)
+    private let hydrogen = NSButton(title: "Hydrogens", target: nil, action: nil)
     private let rock = NSButton(title: "Rock", target: nil, action: nil)
     private let focus = NSButton(title: "Focus atom", target: nil, action: nil)
     private let clear = NSButton(title: "Clear", target: nil, action: nil)
@@ -45,6 +45,11 @@ final class MoleculeViewController: NSViewController, NSMenuItemValidation {
     /// The options used for the scene on screen, after add-ons adjusted them.
     private(set) var displayOptions = DisplayOptions()
     private var sceneBottom: NSLayoutConstraint?
+    /// App windows: one compact bar across the top that holds every control (see `buildBar`).
+    private let bar = NSView()
+    private let barStack = NSStackView()
+    private let countLabel = NSTextField(labelWithString: "")
+    static let barColor = NSColor(calibratedRed: 0.075, green: 0.105, blue: 0.14, alpha: 1)
     private var bottomAccessories: NSStackView?
 
     override func loadView() {
@@ -74,7 +79,8 @@ final class MoleculeViewController: NSViewController, NSMenuItemValidation {
         chains.addItem(withTitle: "All chains")
         representation.setAccessibilityLabel("Representation"); coloring.setAccessibilityLabel("Color by"); chains.setAccessibilityLabel("Chain filter")
         for popup in [representation,coloring,chains] { popup.target = self; popup.action = #selector(displayChanged) }
-        for button in [water,hydrogen] { button.state = .on; button.target = self; button.action = #selector(displayChanged) }
+        // Checkboxes in Quick Look's layout; toggle buttons in the app's compact bar (see buildBar).
+        for button in [water,hydrogen] { button.setButtonType(compactChrome ? .pushOnPushOff : .switch); button.state = .on; button.target = self; button.action = #selector(displayChanged) }
         rock.setButtonType(.toggle); rock.bezelStyle = .rounded; rock.target = self; rock.action = #selector(toggleRock)
         rock.toolTip = "Gently rock ±20° over 8 seconds. Click again or drag to stop."
         focus.target = self; focus.action = #selector(focusAtom)
@@ -86,10 +92,10 @@ final class MoleculeViewController: NSViewController, NSMenuItemValidation {
         }
         var rows: [[NSView]]
         if compactChrome {
-            // One row of controls; the title bar already names the file, and the atom count sits in the footer.
-            rows = [[representation,coloring,chains,water,hydrogen,rock,focus,clear,reset]]
-            for control in [representation,coloring,chains,water,hydrogen,rock,focus,clear,reset] { control.controlSize = .small; control.font = .systemFont(ofSize: NSFont.smallSystemFontSize) }
+            // Every control lives in the bar; the title bar names the file and the bar ends with the atom count.
+            rows = []
             heading.isHidden = true; detail.isHidden = true
+            buildBar()
         } else {
             rows = [[label("View"),representation,label("Color"),coloring], [chains,water,hydrogen], [rock,focus,clear,reset]]
         }
@@ -98,13 +104,14 @@ final class MoleculeViewController: NSViewController, NSMenuItemValidation {
         for views in rows { let row = NSStackView(views: views); row.spacing = compactChrome ? 8 : 10; top.addArrangedSubview(row) }
         top.orientation = .vertical; top.alignment = .leading; top.spacing = compactChrome ? 6 : 8
         for v in [sceneView,top,inspector,note] { v.translatesAutoresizingMaskIntoConstraints = false; view.addSubview(v) }
+        if compactChrome { top.isHidden = true }
         NSLayoutConstraint.activate([
             top.topAnchor.constraint(equalTo: view.topAnchor, constant: compactChrome ? 12 : 18), top.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 22), top.trailingAnchor.constraint(lessThanOrEqualTo: view.trailingAnchor, constant: -22),
         ])
         // Only constrain the title when it is in the view: a constraint to a view outside the hierarchy throws.
         if !compactChrome { heading.widthAnchor.constraint(lessThanOrEqualTo: view.widthAnchor, constant: -44).isActive = true }
         NSLayoutConstraint.activate([
-            sceneView.topAnchor.constraint(equalTo: top.bottomAnchor, constant: 10), sceneView.leadingAnchor.constraint(equalTo: view.leadingAnchor), sceneView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            compactChrome ? sceneView.topAnchor.constraint(equalTo: bar.bottomAnchor) : sceneView.topAnchor.constraint(equalTo: top.bottomAnchor, constant: 10), sceneView.leadingAnchor.constraint(equalTo: view.leadingAnchor), sceneView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             inspector.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 22), inspector.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -22), inspector.bottomAnchor.constraint(equalTo: note.topAnchor, constant: -8),
             note.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 22), note.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -22), note.bottomAnchor.constraint(equalTo: view.bottomAnchor, constant: -14)
         ])
@@ -281,6 +288,7 @@ final class MoleculeViewController: NSViewController, NSMenuItemValidation {
                 self.sceneView.defaultCameraController.pointOfView = camera
                 self.sceneView.defaultCameraController.target = oldCamera == nil ? SCNVector3Zero : oldTarget
                 self.detail.stringValue = result.summary + (self.compactChrome ? "" : " · LOCAL")
+                self.countLabel.stringValue = result.summary.components(separatedBy: " · ").first ?? ""
                 self.note.stringValue = self.compactChrome
                     ? ([result.summary] + [result.legend] + molecule.notes).filter { !$0.isEmpty }.joined(separator: " · ")
                     : result.legend + "\nDrag to orient · Scroll to zoom · " + molecule.notes.joined(separator: " ")
@@ -311,7 +319,7 @@ final class MoleculeViewController: NSViewController, NSMenuItemValidation {
         }
         root.runAction(.repeatForever(motion), forKey: "rock")
         sceneView.isPlaying = true
-        rock.title = "Stop rocking"; rock.state = .on
+        setRockTitle("Stop rocking"); rock.state = .on
     }
     private func stopRock() {
         if let root = built?.moleculeRoot, root.action(forKey: "rock") != nil {
@@ -319,7 +327,11 @@ final class MoleculeViewController: NSViewController, NSMenuItemValidation {
             root.removeAction(forKey: "rock"); root.simdOrientation = pose
         }
         sceneView.isPlaying = false
-        rock.title = "Rock"; rock.state = .off
+        setRockTitle("Rock"); rock.state = .off
+    }
+    /// The compact bar shows only the symbol; the title still names the button for VoiceOver.
+    private func setRockTitle(_ title: String) {
+        if compactChrome { rock.title = ""; rock.setAccessibilityLabel(title) } else { rock.title = title }
     }
     @objc func resetCamera() {
         stopRock()
@@ -386,6 +398,7 @@ final class MoleculeViewController: NSViewController, NSMenuItemValidation {
     /// Adds controls to the end of the first (only, when compact) control row, after a little extra space.
     func appendToControlRow(_ views: [NSView]) {
         _ = view
+        if compactChrome { appendToBar(views); return }
         guard let row = topStack.arrangedSubviews.compactMap({ $0 as? NSStackView }).first else { addAccessoryRow(views); return }
         if compactChrome, let last = row.arrangedSubviews.last { row.setCustomSpacing(18, after: last) }
         for v in views {
@@ -464,25 +477,101 @@ final class MoleculeViewController: NSViewController, NSMenuItemValidation {
             completion(nil)
         }
     }
-    private var toolRow: NSStackView?
-    /// Adds controls to a shared row of tools under the standard controls (in Quick Look's layout, a row of its own).
+    /// Adds a group of tool controls: in app windows, to the compact bar; otherwise (Quick Look's layout) as a row of its own.
     func appendToToolRow(_ views: [NSView]) {
         _ = view
         guard compactChrome else { addAccessoryRow(views); return }
-        if let row = toolRow {
-            if let last = row.arrangedSubviews.last { row.setCustomSpacing(18, after: last) }
-            for v in views { (v as? NSControl)?.controlSize = .small; (v as? NSControl)?.font = .systemFont(ofSize: NSFont.smallSystemFontSize); row.addArrangedSubview(v) }
-        } else {
-            addAccessoryRow(views); toolRow = addOnRows.last
-        }
+        appendToBar(views)
     }
     /// Adds a row of controls under the built-in rows. Add-on controls manage their own enabled state.
     func addAccessoryRow(_ views: [NSView]) {
         _ = view
+        if compactChrome { appendToBar(views); return }
         let row = NSStackView(views: views); row.spacing = compactChrome ? 8 : 10
         if compactChrome { for v in views { (v as? NSControl)?.controlSize = .small; (v as? NSControl)?.font = .systemFont(ofSize: NSFont.smallSystemFontSize) } }
         addOnRows.append(row)
         topStack.addArrangedSubview(row)
+    }
+    // MARK: Compact bar (app windows)
+
+    private func buildBar() {
+        bar.wantsLayer = true; bar.layer?.backgroundColor = Self.barColor.cgColor
+        bar.setAccessibilityElement(false)
+        let line = NSView(); line.wantsLayer = true; line.layer?.backgroundColor = NSColor(white: 1, alpha: 0.09).cgColor
+        // Water and Hydrogens become toggle buttons (same on/off state as the checkboxes in Quick Look's layout).
+        rock.setButtonType(.pushOnPushOff); setRockTitle("Rock")
+        for control in [representation, coloring, chains, water, hydrogen, rock, focus, clear, reset] as [NSControl] { Self.styleForBar(control) }
+        water.toolTip = "Show water molecules"; hydrogen.toolTip = "Show hydrogen atoms"
+        Self.symbol(rock, "arrow.left.and.right.circle", tip: "Rock: swing gently ±20°. Click again or drag to stop.")
+        Self.symbol(focus, "scope", tip: "Focus on the selected atom")
+        Self.symbol(clear, "xmark.circle", tip: "Clear the selection")
+        Self.symbol(reset, "arrow.counterclockwise", tip: "Reset the view")
+        countLabel.font = .monospacedDigitSystemFont(ofSize: 11, weight: .regular); countLabel.textColor = NSColor(white: 0.62, alpha: 1)
+        countLabel.alignment = .right; countLabel.lineBreakMode = .byTruncatingTail
+        countLabel.setContentHuggingPriority(.init(1), for: .horizontal)
+        countLabel.setContentCompressionResistancePriority(.init(1), for: .horizontal)
+        countLabel.widthAnchor.constraint(greaterThanOrEqualToConstant: 90).isActive = true   // hides rather than showing "1…"
+        barStack.orientation = .horizontal; barStack.alignment = .centerY; barStack.spacing = 4
+        barStack.edgeInsets = NSEdgeInsets(top: 0, left: 10, bottom: 0, right: 12)
+        barStack.detachesHiddenViews = true
+        for v in [representation, coloring, chains] as [NSView] { barStack.addArrangedSubview(v) }
+        barStack.addArrangedSubview(Self.barSeparator())
+        for v in [water, hydrogen] as [NSView] { barStack.addArrangedSubview(v) }
+        barStack.addArrangedSubview(Self.barSeparator())
+        for v in [rock, focus, clear, reset] as [NSView] { barStack.addArrangedSubview(v) }
+        barStack.addArrangedSubview(countLabel)
+        barStack.setCustomSpacing(12, after: reset)
+        barStack.setVisibilityPriority(.detachOnlyIfNecessary, for: countLabel)
+        for v in [bar, barStack, line] { v.translatesAutoresizingMaskIntoConstraints = false }
+        bar.addSubview(barStack); bar.addSubview(line); view.addSubview(bar)
+        NSLayoutConstraint.activate([
+            bar.topAnchor.constraint(equalTo: view.topAnchor), bar.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            bar.trailingAnchor.constraint(equalTo: view.trailingAnchor), bar.heightAnchor.constraint(equalToConstant: 34),
+            barStack.leadingAnchor.constraint(equalTo: bar.leadingAnchor), barStack.trailingAnchor.constraint(equalTo: bar.trailingAnchor),
+            barStack.topAnchor.constraint(equalTo: bar.topAnchor), barStack.bottomAnchor.constraint(equalTo: bar.bottomAnchor),
+            line.leadingAnchor.constraint(equalTo: bar.leadingAnchor), line.trailingAnchor.constraint(equalTo: bar.trailingAnchor),
+            line.bottomAnchor.constraint(equalTo: bar.bottomAnchor), line.heightAnchor.constraint(equalToConstant: 1),
+        ])
+    }
+    /// Adds a group of controls to the bar, after a separator and before the atom count.
+    private func appendToBar(_ views: [NSView]) {
+        guard !views.isEmpty else { return }
+        let at = barStack.arrangedSubviews.firstIndex(of: countLabel) ?? barStack.arrangedSubviews.count
+        if let previous = barStack.arrangedSubviews[..<at].last { barStack.setCustomSpacing(4, after: previous) }
+        let group = [Self.barSeparator()] + views
+        for (k, v) in group.enumerated() {
+            if let control = v as? NSControl { Self.styleForBar(control) }
+            if let field = v as? NSTextField, !field.isEditable { field.font = .systemFont(ofSize: 11); field.textColor = NSColor(white: 0.62, alpha: 1) }
+            barStack.insertArrangedSubview(v, at: at + k)
+        }
+        if let last = views.last { barStack.setCustomSpacing(12, after: last) }
+    }
+    /// The narrowest the window can be with every bar control visible (the atom count may hide).
+    var minimumBarWidth: CGFloat {
+        _ = view
+        guard compactChrome else { return 0 }
+        countLabel.isHidden = true; defer { countLabel.isHidden = false }
+        return barStack.fittingSize.width
+    }
+    /// Small toolbar-style control for the compact bar.
+    static func styleForBar(_ control: NSControl) {
+        control.controlSize = .small
+        control.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
+        guard let button = control as? NSButton else { return }
+        if #available(macOS 14.0, *) { button.bezelStyle = .toolbar } else { button.bezelStyle = .texturedRounded }
+    }
+    /// Shows a symbol instead of the title (the title stays for VoiceOver and menus) with a tooltip.
+    static func symbol(_ button: NSButton, _ name: String, tip: String? = nil) {
+        if let image = NSImage(systemSymbolName: name, accessibilityDescription: button.title) {
+            button.image = image; button.imagePosition = .imageOnly
+        }
+        button.toolTip = tip ?? button.title
+    }
+    private static func barSeparator() -> NSView {
+        let line = NSView(); line.wantsLayer = true; line.layer?.backgroundColor = NSColor(white: 1, alpha: 0.14).cgColor
+        line.translatesAutoresizingMaskIntoConstraints = false
+        NSLayoutConstraint.activate([line.widthAnchor.constraint(equalToConstant: 1), line.heightAnchor.constraint(equalToConstant: 16)])
+        return line
     }
     private func updateSelection() {
         annotations.removeFromParentNode(); annotations.childNodes.forEach { $0.removeFromParentNode() }

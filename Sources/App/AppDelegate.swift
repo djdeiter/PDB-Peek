@@ -214,10 +214,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenu
         let viewer = MoleculeViewController()
         viewer.compactChrome = true   // app windows only; Quick Look keeps its own layout
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 900, height: 720), styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
-        window.minSize = NSSize(width: 520, height: 440)
         window.collectionBehavior = [.fullScreenPrimary]
         window.title = title; window.contentViewController = viewer
-        window.setContentSize(NSSize(width: 900, height: 720))
+        // The title bar takes the control bar's color so the two read as one compact header.
+        window.appearance = NSAppearance(named: .darkAqua)
+        window.titlebarAppearsTransparent = true; window.backgroundColor = MoleculeViewController.barColor
+        let barWidth = ceil(viewer.minimumBarWidth)
+        window.contentMinSize = NSSize(width: max(520, barWidth), height: 440)
+        window.setContentSize(NSSize(width: max(900, barWidth), height: 720))
         window.isReleasedWhenClosed = false
         let controller = NSWindowController(window: window)
         windows.removeAll { $0.window?.isVisible == false }
