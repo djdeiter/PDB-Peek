@@ -49,6 +49,7 @@ final class MoleculeViewController: NSViewController, NSMenuItemValidation {
     private let bar = NSView()
     private let barStack = NSStackView()
     private let countLabel = NSTextField(labelWithString: "")
+    private var barFixedWidth: CGFloat = 0
     static let barColor = NSColor(calibratedRed: 0.075, green: 0.105, blue: 0.14, alpha: 1)
     private var bottomAccessories: NSStackView?
 
@@ -125,6 +126,14 @@ final class MoleculeViewController: NSViewController, NSMenuItemValidation {
         }
     }
     deinit { cancellation.cancel(); worker.cancelAllOperations(); if let windowObserver { NotificationCenter.default.removeObserver(windowObserver) } }
+    override func viewDidLayout() {
+        super.viewDidLayout()
+        // The atom count shows only when it fits whole next to the controls (never as "1…").
+        guard compactChrome else { return }
+        if barFixedWidth == 0 { _ = minimumBarWidth }
+        let hide = view.bounds.width < barFixedWidth + 12 + countLabel.intrinsicContentSize.width
+        if countLabel.isHidden != hide { countLabel.isHidden = hide }
+    }
     override func viewDidDisappear() { super.viewDidDisappear(); stopRock() }
 
     /// Longest chain list shown in the popup. Hostile mmCIF files can carry one chain id per atom.
@@ -288,7 +297,7 @@ final class MoleculeViewController: NSViewController, NSMenuItemValidation {
                 self.sceneView.defaultCameraController.pointOfView = camera
                 self.sceneView.defaultCameraController.target = oldCamera == nil ? SCNVector3Zero : oldTarget
                 self.detail.stringValue = result.summary + (self.compactChrome ? "" : " · LOCAL")
-                self.countLabel.stringValue = result.summary.components(separatedBy: " · ").first ?? ""
+                self.countLabel.stringValue = result.summary.components(separatedBy: " · ").first ?? ""; self.view.needsLayout = true
                 self.note.stringValue = self.compactChrome
                     ? ([result.summary] + [result.legend] + molecule.notes).filter { !$0.isEmpty }.joined(separator: " · ")
                     : result.legend + "\nDrag to orient · Scroll to zoom · " + molecule.notes.joined(separator: " ")
@@ -510,7 +519,6 @@ final class MoleculeViewController: NSViewController, NSMenuItemValidation {
         countLabel.alignment = .right; countLabel.lineBreakMode = .byTruncatingTail
         countLabel.setContentHuggingPriority(.init(1), for: .horizontal)
         countLabel.setContentCompressionResistancePriority(.init(1), for: .horizontal)
-        countLabel.widthAnchor.constraint(greaterThanOrEqualToConstant: 90).isActive = true   // hides rather than showing "1…"
         barStack.orientation = .horizontal; barStack.alignment = .centerY; barStack.spacing = 4
         barStack.edgeInsets = NSEdgeInsets(top: 0, left: 10, bottom: 0, right: 12)
         barStack.detachesHiddenViews = true
@@ -521,7 +529,6 @@ final class MoleculeViewController: NSViewController, NSMenuItemValidation {
         for v in [rock, focus, clear, reset] as [NSView] { barStack.addArrangedSubview(v) }
         barStack.addArrangedSubview(countLabel)
         barStack.setCustomSpacing(12, after: reset)
-        barStack.setVisibilityPriority(.detachOnlyIfNecessary, for: countLabel)
         for v in [bar, barStack, line] { v.translatesAutoresizingMaskIntoConstraints = false }
         bar.addSubview(barStack); bar.addSubview(line); view.addSubview(bar)
         NSLayoutConstraint.activate([
@@ -550,8 +557,11 @@ final class MoleculeViewController: NSViewController, NSMenuItemValidation {
     var minimumBarWidth: CGFloat {
         _ = view
         guard compactChrome else { return 0 }
-        countLabel.isHidden = true; defer { countLabel.isHidden = false }
-        return barStack.fittingSize.width
+        let shown = countLabel.isHidden
+        countLabel.isHidden = true; barStack.layoutSubtreeIfNeeded()
+        barFixedWidth = barStack.fittingSize.width
+        countLabel.isHidden = shown
+        return barFixedWidth
     }
     /// Small toolbar-style control for the compact bar.
     static func styleForBar(_ control: NSControl) {
