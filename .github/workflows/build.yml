@@ -1,0 +1,17 @@
+name: Build and test
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  macos:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test parsers, build universal app, and audit entitlements
+        run: ./scripts/build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PDB-Peek-local-build
+          path: dist/PDB-Peek-1.0-local.zip

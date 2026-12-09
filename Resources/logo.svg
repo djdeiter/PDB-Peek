@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="title desc">
+<title id="title">PDB Peek</title><desc id="desc">A mint molecular bond framed by the curved outline of an eye on a midnight blue rounded square.</desc>
+<rect x="16" y="16" width="480" height="480" rx="112" fill="#091119"/>
+<path d="M76 256Q256 50 436 256Q256 462 76 256Z" fill="none" stroke="#567683" stroke-width="15"/>
+<path d="M184 305L256 191L328 289" fill="none" stroke="#75E3C8" stroke-width="19" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="184" cy="305" r="29" fill="#75E3C8"/><circle cx="256" cy="191" r="36" fill="#D6FFF3"/><circle cx="328" cy="289" r="26" fill="#75E3C8"/>
+</svg>
