@@ -25,7 +25,7 @@ PDB Peek is sandboxed, uses no network, and opens only the files you choose.
 
 ## Install
 
-Download the latest version from the [Releases page](https://github.com/djdeiter/PDB-Peek/releases), unzip it, and move **PDB Peek.app** to your Applications folder. Open it once so macOS registers the Quick Look extension.
+Download coming soon.
 
 Homebrew: coming soon.
 
