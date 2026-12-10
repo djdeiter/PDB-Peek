@@ -29,8 +29,6 @@ Download coming soon.
 
 Homebrew: coming soon.
 
-If a preview doesn't appear, turn on PDB Peek in **System Settings → General → Login Items & Extensions → Quick Look**.
-
 ## Requirements
 
 macOS 13 Ventura or later (Apple silicon or Intel).
