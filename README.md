@@ -21,7 +21,7 @@
 
 ## Privacy
 
-PDB Peek is sandboxed, uses no network, and opens only the files you choose.
+PDB Peek is sandboxed and uses no network. It reads the files you open and writes the PNGs you save.
 
 ## Install
 
