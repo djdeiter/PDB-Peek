@@ -25,9 +25,13 @@ PDB Peek is sandboxed, uses no network, and opens only the files you choose.
 
 ## Install
 
-Download coming soon.
+Download **PDB-Peek-1.0.zip** from the [latest release](https://github.com/djdeiter/PDB-Peek/releases/latest), unzip it, and move **PDB Peek.app** to your Applications folder.
 
-Homebrew: coming soon.
+Or install with Homebrew:
+
+```bash
+brew install --cask djdeiter/tap/pdb-peek
+```
 
 ## Requirements
 
